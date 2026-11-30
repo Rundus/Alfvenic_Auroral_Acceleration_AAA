@@ -3,11 +3,13 @@ import numpy as np
 import os
 
 class EnvironmentExpressionsToggles:
+
     environment_density_dict ={
-            'chaston2003_nightside':True,
+            'shroeder2021': True, # Note this is EXACTLY the Kletzing & Torbert Model
+            'Kletzing&Torbert': False,  # Note this is EXACTLY the Kletzing & Torbert Model
         }
 
-    alpha = 1  # scalar that's multiplies the density profile to increase/decrease it
+    alpha = 0.75  # scalar that's multiplies the density profile to increase/decrease it
 
 class SpatialGridToggles:
 
@@ -17,8 +19,7 @@ class SpatialGridToggles:
     # DEFINE SIMULATION EXTENT in terms of geophysical parameters
     L_Shell = 8.5
     s_para_min = 100 # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
-    # s_para_max = 4.7185*stl.Re # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
-    s_para_max = 3 * stl.Re  # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
+    s_para_max = 3.4 * stl.Re  # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
 
     ######################
     # --- MU-Dimension ---
@@ -54,10 +55,10 @@ class WavePotentialsToggles:
     # Note: The -1* out front is to flip from parallel electric field to modified dipole coordinate electric field
 
     # Perpendicular Scale at The Ionosphere
-    Lambda_perp0 = 4 # [km] Perpendicular scale of wave at Z_min (ionosphere). Mapping using flux tube scaling.
+    Lambda_perp0 = 3 # [km] Perpendicular scale of wave at Z_min (ionosphere). Mapping using flux tube scaling.
 
     # Wave Frequeuency
-    f_0 = 4 # [Hz] Frequency of injected wave
+    f_0 = 5 # [Hz] Frequency of injected wave
 
     driver_dict = {
         'gaussian_pulse': [False, [Lambda_perp0, 1]],
@@ -76,7 +77,7 @@ class WavePotentialsToggles:
     # === RK45 Time Integration ===
     # =============================
     t_start, t_end = 0.0, 5 #[seconds] Time from z_max the wave is allowed to propogate
-    n_out = 700  # number of time-points to store for output
+    n_out = 1000  # number of time-points to store for output
     cfl = 0.4
 
 class LiouvilleToggles:
@@ -90,8 +91,8 @@ class LiouvilleToggles:
     # --- RK45 solver toggles ---
     #############################
     RK45_method = 'RK45' # 'LSODA'
-    RK45_rtol = 1E-5  # controls the relative accuracy.
-    RK45_atol = 1E-6  # controls the absolute accuracy
+    RK45_rtol = 1E-4  # controls the relative accuracy.
+    RK45_atol = 1E-5  # controls the absolute accuracy
 
     ################
     # --- FORCES ---
@@ -105,41 +106,32 @@ class LiouvilleToggles:
     ##############################
 
     # --- PHYSICAL TOGGLES ---
-    mapping_alts = [500, 700] + [1000 + i*250 for i in range(62+1)]  # [km] This is the altitude where the Louisville mapping is measured
+    mapping_alts = [500, 700] + [1000 + i*250 for i in range(75+1)]  # [km] This is the altitude where the Louisville mapping is measured
     upper_termination_altitude = SpatialGridToggles.s_para_max # [km] upper altitude limit where to stop the Rk45 solver
     lower_termination_altitude = SpatialGridToggles.s_para_min # [km] lower altitude limit where to stop the Rk45
 
     # --- ESA ENERGY/PITCH COORDINATES ---
-    N_energy_space_points = 100
-    # E_max_obs = 3.6  # the POWER of 10^E_max for the maximum energy
+    N_energy_space_points = 50
     E_max_obs = 4  # the POWER of 10^E_max for the maximum energy
     E_min_obs = 1  # the POWER of 10^E_min for the minimum energy
     pitch_range_obs = np.linspace(5, 175, 17+1)
     energy_range_obs = np.logspace(E_min_obs, E_max_obs, N_energy_space_points)
 
     # --- ESA particle sampling ---
-    time_rez = 0.005 # in seconds
+    time_rez = 0.05 # [in seconds] the time resolution of the simulation
     time_obs_start = 0  # in seconds
     time_obs_end = 5 # in seconds
     N_obs_points = int(time_obs_end/time_rez)+1 # number of particle observation points
-
-    ############################
-    # --- INVERTED-V EFFECTS ---
-    ############################
-    inV_S_bot = 1.5*stl.Re # [km] lower boundary for inverted-V potential, long the field line
-    inV_S_top = inV_S_bot+stl.Re # [km] upper boundary for inverted-V potential, along the field line
-    inV_potential = -10000 # [V] voltage of inverted-V at bottom boundary. Note, if you want to accelerate electrons, make == -1*value
 
     ###########################
     # --- WAVE OBSERVATIONS ---
     ###########################
 
     # --- Observation Wave-Sampling ---
-    time_rez_waves = 0.001 # [seconds] deltaT sample rate for the waves
+    time_rez_waves = 1/256 # [seconds] deltaT sample rate for the waves
 
     # --- Injected Wave ---
     injected_wave_time_delay = 0 # [seconds] Time delay added to the wave data to cause it to inject later. Defaults to 0 if set to <=0
-
 
 class DetectorFluxToggles:
 
@@ -148,7 +140,6 @@ class DetectorFluxToggles:
     esa_geometric_factor = 1.74E-4
     esa_deadtime = 674E-9 # [seconds]
     esa_acqusition_time = 0.9E-3 # [seconds]
-
 
 class FPCToggles:
 

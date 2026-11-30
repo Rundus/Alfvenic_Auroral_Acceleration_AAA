@@ -9,6 +9,8 @@ class EnvironmentExpressionsToggles:
             'Kletzing&Torbert': False,  # Note this is EXACTLY the Kletzing & Torbert Model
         }
 
+    alpha = 1  # scalar that's multiplies the density profile to increase/decrease it
+
 class SpatialGridToggles:
 
     ##################################
@@ -104,7 +106,7 @@ class LiouvilleToggles:
     ##############################
 
     # --- PHYSICAL TOGGLES ---
-    mapping_alts = [500, 700] + [1000 + i*250 for i in range(62+1)]  # [km] This is the altitude where the Louisville mapping is measured
+    mapping_alts = [500, 700] + [1000 + i*250 for i in range(75+1)]  # [km] This is the altitude where the Louisville mapping is measured
     upper_termination_altitude = SpatialGridToggles.s_para_max # [km] upper altitude limit where to stop the Rk45 solver
     lower_termination_altitude = SpatialGridToggles.s_para_min # [km] lower altitude limit where to stop the Rk45
 
@@ -129,7 +131,7 @@ class LiouvilleToggles:
     time_rez_waves = 1/256 # [seconds] deltaT sample rate for the waves
 
     # --- Injected Wave ---
-    injected_wave_time_delay = 2 # [seconds] Time delay added to the wave data to cause it to inject later. Defaults to 0 if set to <=0
+    injected_wave_time_delay = 0 # [seconds] Time delay added to the wave data to cause it to inject later. Defaults to 0 if set to <=0
 
 class DetectorFluxToggles:
 
