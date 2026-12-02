@@ -35,8 +35,10 @@ Reduced distribution (s m^-4) and reduced FPC (W m^-3 per m/s):
     C(v_par, t) = -q (v_par^2 / 2) (dF/dv_par) E_par(t)
 Energy transfer rate (W m^-3), checked against the moments at every time step:
     integral C dv_par = sum C dV = q n u_par E_par = j_par E_par
-Time reductions over the whole record: <C> = mean over t; integral C dt by trapezoid.
-Total over velocity space and time (J m^-3), the net energy E_par gave the electrons:
+Time reductions over the correlation window [t_start, t_end] (default: the whole record):
+    <C> = mean of the samples inside the window; integral C dt from t_start to t_end, with C
+    linear between samples (equal to the trapezoid rule when the window is the whole record).
+Total over velocity space and the window (J m^-3), the net energy E_par gave the electrons:
     W = integral integral C dv_par dt
 
 Method summary
@@ -300,30 +302,79 @@ class FPCClasses:
     # What gets correlated, and the time reductions
     # =========================================================================
     @staticmethod
-    def correlation_input(f, mode="full", delta_f=None):
+    def correlation_input(f, mode="full", delta_f=None, mask=None):
         """The distribution that is correlated with E_par.
         "full"     : f itself (default).
-        "deltaF"   : f - <f>_t, with the average over the whole record.
+        "deltaF"   : f - <f>_t, averaged over the samples selected by mask (the correlation
+                     window; None = the whole record).
         "delta_f0" : delta_f if given (e.g. the simulation's f - f0), else f - f(t=0).
         All later steps are linear in it, so F of the result equals the same operation on F."""
         if mode == "full":
             return f
         if mode == "deltaF":
-            return f - f.mean(axis=0, keepdims=True)
+            ref = f if mask is None else f[mask]
+            return f - ref.mean(axis=0, keepdims=True)
         if mode == "delta_f0":
             return np.asarray(delta_f, float) if delta_f is not None else f - f[:1]
         raise ValueError(f"unknown mode {mode!r}; use 'full', 'deltaF' or 'delta_f0'")
 
     @staticmethod
-    def time_average(C):
-        """<C> over the whole record (plain mean over the time axis 0)."""
-        return C.mean(axis=0)
+    def resolve_window(t, window=None):
+        """The correlation window as (t_start, t_end), clipped to the record.
+        window = None (whole record) or (t_start, t_end) in s; either end may be None,
+        meaning the start or end of the record."""
+        t = np.asarray(t, float)
+        if window is None:
+            return float(t[0]), float(t[-1])
+        lo = t[0] if window[0] is None else max(float(window[0]), t[0])
+        hi = t[-1] if window[1] is None else min(float(window[1]), t[-1])
+        if not hi > lo:
+            raise ValueError(f"correlation window {window} does not overlap the record "
+                             f"{t[0]:.4g}..{t[-1]:.4g} s with a positive length")
+        return float(lo), float(hi)
 
-    @staticmethod
-    def time_integral(C, t):
-        """integral C dt over the whole record (trapezoid rule on the time axis 0)."""
-        trapezoid = getattr(np, "trapezoid", None) or np.trapz       # numpy >= 2.0 / older
-        return trapezoid(C, np.asarray(t, float), axis=0)
+    @classmethod
+    def window_mask(cls, t, window=None):
+        """Boolean (T,) mask of the samples with t_start <= t <= t_end."""
+        t = np.asarray(t, float)
+        lo, hi = cls.resolve_window(t, window)
+        return (t >= lo) & (t <= hi)
+
+    @classmethod
+    def window_weights(cls, t, window=None):
+        """(T,) weights w with sum_i w_i C_i = integral of C from t_start to t_end, treating
+        C as linear between samples. The window ends need not fall on samples; for the
+        whole record these are exactly the trapezoid-rule weights."""
+        t = np.asarray(t, float)
+        lo, hi = cls.resolve_window(t, window)
+        w = np.zeros(t.size)
+        h = np.diff(t)
+        a = np.clip(lo, t[:-1], t[1:])                     # overlap of each interval with
+        b = np.clip(hi, t[:-1], t[1:])                     # the window
+        ua, ub = (a - t[:-1]) / h, (b - t[:-1]) / h        # positions inside each interval
+        w[:-1] += h * ((ub - ua) - 0.5 * (ub**2 - ua**2))  # weight on the left sample
+        w[1:] += h * 0.5 * (ub**2 - ua**2)                 # weight on the right sample
+        return w
+
+    @classmethod
+    def time_average(cls, C, t=None, window=None):
+        """<C> over the correlation window: plain mean of the samples inside it (time axis 0).
+        With window=None (or t=None) the mean over the whole record."""
+        if window is None or t is None:
+            return C.mean(axis=0)
+        m = cls.window_mask(t, window)
+        if not m.any():
+            raise ValueError(f"no f samples inside the correlation window {window}")
+        return C[m].mean(axis=0)
+
+    @classmethod
+    def time_integral(cls, C, t, window=None):
+        """integral C dt over the correlation window (time axis 0), with C linear between
+        samples. window=None gives the trapezoid rule over the whole record."""
+        if window is None:
+            trapezoid = getattr(np, "trapezoid", None) or np.trapz   # numpy >= 2.0 / older
+            return trapezoid(C, np.asarray(t, float), axis=0)
+        return np.tensordot(cls.window_weights(t, window), C, axes=(0, 0))
 
     # =========================================================================
     # Checks and diagnostics
@@ -365,7 +416,7 @@ class FPCClasses:
     def compute_fpc(cls, f, pitch_angle, energy, Epar, t, *, t_E=None, pitch_in_degrees=True,
                     energy_unit="eV", q=Q_ELECTRON, mass=ME, modes=("full",), delta_f=None,
                     K=16, slab_width="auto", vpar_edges=None, deposition=None,
-                    native_gradient="linear", epar_average=True):
+                    native_gradient="linear", epar_average=True, window=None):
         """FPC of f[t, pitch, energy] with all reductions, in the same order as the analysis.
 
         f            (T, M, L) phase-space density, s^3 m^-6
@@ -382,30 +433,38 @@ class FPCClasses:
         deposition   a make_deposition result to reuse (overrides K, slab_width and
                      vpar_edges); build it once when many calls share one grid
         native_gradient  "linear" (differences of f) or "log" (of ln f; full mode only)
+        window       correlation window (t_start, t_end) in s for every time reduction
+                     (C_tavg, C_tint, C_native_tint, W_total, W_total_native) and for the
+                     deltaF average. None = the whole record; either end may be None (record
+                     start or end). Ends need not fall on samples. The time-resolved arrays
+                     (F, C, C_int_v, jE, C_native, C_native_int) always cover the whole record.
 
         Returns a dict with T = number of time samples, M = pitch bins, L = energy channels and S = v∥ slabs:
           grid      alpha, E (J), alpha_edges, E_edges, dV, vmin (lowest resolved |v_par|)
           moments   n, upar, Tpar, Tperp of the full f, each (T,)
           Epar      E_par on t
           deposition  (see make_deposition), incl. vpar, vpar_edges, dvpar
+          window    t_start, t_end (s, after clipping to the record), mask (T,) of the
+                    samples inside, n_samples
           <mode>    one dict per mode with
               F (T, S)          reduced distribution
               C (T, S)          reduced FPC, W m^-3 per (m/s)
               C_int_v (T,)      integral C dv_par (the dW_e/dt panel)
-              C_tavg (S,)       <C>(v_par) over the record
-              C_tint (S,)       integral C dt over the record
+              C_tavg (S,)       <C>(v_par) over the window
+              C_tint (S,)       integral C dt over the window
               jE (T,)           q n u_par E_par from the moments
               check_reduced     energy_check(C_int_v, jE)
               C_native (T,M,L)  point FPC, per d^3v (NaN -> 0)
               C_native_int (T,) sum C dV
-              C_native_tint (M,L) integral C_native dt (the (v_par, v_perp) figure)
+              C_native_tint (M,L) integral C_native dt over the window (the (v_par, v_perp) figure)
               check_native      energy_check(C_native_int, jE)
               native_dropped_bins  share of bins set to 0 (ln f with f <= 0)
               density_conservation (T,)  sum F dv_par / sum g dV (1 to round-off)
-              W_total           integral of C over v_par, v_perp and t (= integral C_int_v dt),
-                                J m^-3: net energy E_par gave the electrons over the record
+              W_total           integral of C over v_par, v_perp and the window (= integral
+                                C_int_v dt), J m^-3: net energy E_par gave the electrons
               W_total_native    the same from the native route (integral C_native_int dt);
                                 good to a few % per time step, so prefer W_total
+          (check_reduced and check_native always use the whole record.)
 
         """
         f = np.asarray(f, float)
@@ -414,7 +473,14 @@ class FPCClasses:
         E = np.asarray(energy, float) * cls.ENERGY_UNITS[energy_unit]
         if f.shape[1:] != (alpha.size, E.size):
             raise ValueError(f"f must be (T, {alpha.size}, {E.size}) = (time, pitch, energy); got {f.shape}")
+        if t.ndim != 1 or t.size != f.shape[0]:
+            raise ValueError(f"t has {t.size} samples but f has {f.shape[0]} on its time axis. Pass the "
+                             "full arrays and choose the sub-range with window=(t_start, t_end).")
         Ep = cls.epar_on_f_times(Epar, t, t_E, average=epar_average)
+        if Ep.shape != t.shape:
+            raise ValueError(f"E_par has {Ep.size} samples but t has {t.size}"
+                             + ("." if t_E is not None else "; if E_par is on a finer time grid, pass "
+                                "its times as t_E."))
 
         a_edges, E_edges = cls.pitch_edges(alpha), cls.energy_edges(E)
         if deposition is not None:
@@ -429,11 +495,16 @@ class FPCClasses:
             raise ValueError("deposition was built for a different (pitch, energy) grid")
         dV, vc, dvp = dep["dV"], dep["vpar"], dep["dvpar"]
 
+        t0, t1 = cls.resolve_window(t, window)
+        win_mask = cls.window_mask(t, window)
+        if not win_mask.any():
+            raise ValueError(f"no f samples inside the correlation window {window}")
         out = dict(grid=dict(alpha=alpha, E=E, alpha_edges=a_edges, E_edges=E_edges, dV=dV,
                              vmin=cls.lowest_resolved_speed(E_edges, mass)),
-                   moments=cls.moments(f, a_edges, E_edges, mass), Epar=Ep, deposition=dep)
+                   moments=cls.moments(f, a_edges, E_edges, mass), Epar=Ep, deposition=dep,
+                   window=dict(t_start=t0, t_end=t1, mask=win_mask, n_samples=int(win_mask.sum())))
         for mode in modes:
-            g = cls.correlation_input(f, mode, delta_f)
+            g = cls.correlation_input(f, mode, delta_f, mask=None if window is None else win_mask)
             use_log = native_gradient == "log" and mode == "full"
             F = cls.reduced_F(g, dep)
             C = cls.reduced_fpc(F, vc, Ep, q)
@@ -442,14 +513,14 @@ class FPCClasses:
             valid = np.isfinite(Cn)
             Cn = np.where(valid, Cn, 0.0)
             r = dict(F=F, C=C, C_int_v=cls.reduced_energy_rate(C, dvp),
-                     C_tavg=cls.time_average(C), C_tint=cls.time_integral(C, t), jE=jE,
-                     C_native=Cn, C_native_int=cls.native_energy_rate(Cn, dV),
-                     C_native_tint=cls.time_integral(Cn, t),
+                     C_tavg=cls.time_average(C, t, window), C_tint=cls.time_integral(C, t, window),
+                     jE=jE, C_native=Cn, C_native_int=cls.native_energy_rate(Cn, dV),
+                     C_native_tint=cls.time_integral(Cn, t, window),
                      native_dropped_bins=float((~valid).mean()))
             r["check_reduced"] = cls.energy_check(r["C_int_v"], jE)
             r["check_native"] = cls.energy_check(r["C_native_int"], jE)
-            r["W_total"] = float(cls.time_integral(r["C_int_v"], t))
-            r["W_total_native"] = float(cls.time_integral(r["C_native_int"], t))
+            r["W_total"] = float(cls.time_integral(r["C_int_v"], t, window))
+            r["W_total_native"] = float(cls.time_integral(r["C_native_int"], t, window))
             with np.errstate(divide="ignore", invalid="ignore"):
                 r["density_conservation"] = ((F * dvp).sum(axis=1)
                                              / np.einsum("tml,ml->t", np.nan_to_num(g), dV))

@@ -19,6 +19,7 @@ def field_particle_correlation_generator():
     run_module = ExecutableClasses().load_configuration_module()
     from src.Alfvenic_Auroral_Acceleration_AAA.liouville_mapping.liouville_mapping_classes import LiouvilleMapping
     from src.Alfvenic_Auroral_Acceleration_AAA.field_particle_correlation.field_particle_correlation_classes_claude import FPCClasses
+    FPCToggles = run_module.FPCToggles
 
     # --- Delete the old FPC Files ---
     old_files = glob(f'{FileIOClass.path_sim_output}/field_particle_correlation/*.cdf*')
@@ -68,7 +69,12 @@ def field_particle_correlation_generator():
         ##############################################
 
         # performs the FPC calculation on f (not f0)
-        res = FPCClasses.compute_fpc(f=f, pitch_angle=pitch_angle, energy=energy, Epar=E_para_FPC, t=time)  # or FPCClasses().compute_fpc(...)
+        res = FPCClasses.compute_fpc(f=f,
+                                     pitch_angle=pitch_angle,
+                                     energy=energy,
+                                     Epar=E_para_FPC,
+                                     t=time,
+                                     window=FPCToggles.tau)  # or FPCClasses().compute_fpc(...)
         r = res["full"]
         grid = res["grid"]
 

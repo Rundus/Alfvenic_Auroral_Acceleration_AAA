@@ -5,11 +5,16 @@ import os
 class EnvironmentExpressionsToggles:
 
     environment_density_dict ={
-            'shroeder2021': True, # Note this is EXACTLY the Kletzing & Torbert Model
+            'chaston2006':False,
+            'shroeder2021':True, # Note this is EXACTLY the Kletzing & Torbert Model + Kletzing Hu 2001
             'Kletzing&Torbert': False,  # Note this is EXACTLY the Kletzing & Torbert Model
+            'chaston2003_nightside':False,
+            'chaston2003_sunlit_boundary': False,
+            'tanaka2005':False
         }
 
-    alpha = 0.1  # scalar that's multiplies the density profile to increase/decrease it
+    alpha = 0.5 # scalar that's multiplies the density profile to increase/decrease it
+
 
 class SpatialGridToggles:
 
@@ -18,7 +23,7 @@ class SpatialGridToggles:
     ##################################
     # DEFINE SIMULATION EXTENT in terms of geophysical parameters
     L_Shell = 8.5
-    s_para_min = 100 # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
+    s_para_min = 500 # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
     s_para_max = 3.4 * stl.Re  # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
 
     ######################
@@ -32,12 +37,12 @@ class PlasmaEnvironmentToggles:
     Te_PS = 200  # [eV] Temperature of the isotropic Plasma Sheet Distribution
     n0_PS = 0.5  # [cm^-3] Density of the plasma sheet population at the dipole geomagnetic equator
     Emin_PS = 0 # [eV]
-    Emax_PS = 1E5  # [eV]
+    Emax_PS = 1E4  # [eV]
 
     # Ionosphere/Plasmasphere/Exosphere (Cold)
     Te_cold = 2.5 # [eV] Temperature of the cold ionospheric plasma up to 20,000 km
     Emin_cold = 0  # [eV]
-    Emax_cold = 1E5  # [eV]
+    Emax_cold = 1E4  # [eV]
 
     # --- Loss Cone Information ---
     use_loss_cone_bool = False
@@ -91,8 +96,8 @@ class LiouvilleToggles:
     # --- RK45 solver toggles ---
     #############################
     RK45_method = 'RK45' # 'LSODA'
-    RK45_rtol = 1E-4  # controls the relative accuracy.
-    RK45_atol = 1E-5  # controls the absolute accuracy
+    RK45_rtol = 1E-3  # controls the relative accuracy.
+    RK45_atol = 1E-4  # controls the absolute accuracy
 
     ################
     # --- FORCES ---
@@ -106,22 +111,24 @@ class LiouvilleToggles:
     ##############################
 
     # --- PHYSICAL TOGGLES ---
-    mapping_alts = [500, 700] + [1000 + i*250 for i in range(75+1)]  # [km] This is the altitude where the Louisville mapping is measured
-    # mapping_alts = [500, 700] + [1000 + i * 500 for i in range(14 + 1)]  # [km] This is the altitude where the Louisville mapping is measured
+    # mapping_alts = [500, 700] + [1000 + i*250 for i in range(76+1)]  # [km] This is the altitude where the Louisville mapping is measured
+    mapping_alts = [700,1000,2000] + [2000 + i * 250 for i in range(22+1)] + [8000,8500,9000,9500,10000]  # [km] This is the altitude where the Louisville mapping is measured
+
     upper_termination_altitude = SpatialGridToggles.s_para_max # [km] upper altitude limit where to stop the Rk45 solver
     lower_termination_altitude = SpatialGridToggles.s_para_min # [km] lower altitude limit where to stop the Rk45
 
     # --- ESA ENERGY/PITCH COORDINATES ---
     N_energy_space_points = 50
-    E_max_obs = 4  # the POWER of 10^E_max for the maximum energy
-    E_min_obs = 1  # the POWER of 10^E_min for the minimum energy
-    pitch_range_obs = np.linspace(5, 175, 17+1)
+    E_max_obs = 3.6  # the POWER of 10^E_max for the maximum energy
+    E_min_obs = 1.7  # the POWER of 10^E_min for the minimum energy
+    pitch_range_obs = np.linspace(0, 180, 18+1)
+    # pitch_range_obs = np.linspace(0, 180, 18 + 1)
     energy_range_obs = np.logspace(E_min_obs, E_max_obs, N_energy_space_points)
 
     # --- ESA particle sampling ---
-    time_rez = 0.05 # [in seconds] the time resolution of the simulation
+    time_rez = 0.025 # [in seconds] the time resolution of the simulation
     time_obs_start = 0  # in seconds
-    time_obs_end = 5 # in seconds
+    time_obs_end = 4 # in seconds
     N_obs_points = int(time_obs_end/time_rez)+1 # number of particle observation points
 
     ###########################
@@ -144,4 +151,5 @@ class DetectorFluxToggles:
 
 class FPCToggles:
 
-    test = 5
+    tau=(0,4) # [seconds] correlation window. Set == None if you want the full interval
+

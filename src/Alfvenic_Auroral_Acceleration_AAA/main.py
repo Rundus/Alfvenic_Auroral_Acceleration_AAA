@@ -2,10 +2,10 @@
 
 # --- Choose the run configuration ---
 dict_run_settings = {
-    'custom_0':False, # KH2001 - High Rez everything
-    'custom_1':False, # KH2001 - reduced density (alpha=0.1)
+    'custom_0':False, # KH2001 - High Rez everything. EXCELLENT output
+    'custom_1':True, # KH2001 - reduced density, higher energy rez
     'custom_2':False, # KH2001 - higher energy rez (alpha=0.25)
-    'custom_3':True, # KH2001 - Lower initial wave launch altitude
+    'custom_3':False, # KH2001 - Lower initial wave launch altitude
     'custom_4':False, # KH2001 - double time rez
     'uniform_medium':False,
     'kletzing&Hu2001': False ,
