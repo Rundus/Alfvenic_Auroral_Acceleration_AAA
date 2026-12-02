@@ -15,7 +15,6 @@ class EnvironmentExpressionsToggles:
 
     alpha = 0.5  # scalar that's multiplies the density profile to increase/decrease it
 
-
 class SpatialGridToggles:
 
     ##################################

@@ -9,7 +9,7 @@ class EnvironmentExpressionsToggles:
             'Kletzing&Torbert': False,  # Note this is EXACTLY the Kletzing & Torbert Model
         }
 
-    alpha = 0.75  # scalar that's multiplies the density profile to increase/decrease it
+    alpha = 0.1  # scalar that's multiplies the density profile to increase/decrease it
 
 class SpatialGridToggles:
 
@@ -107,6 +107,7 @@ class LiouvilleToggles:
 
     # --- PHYSICAL TOGGLES ---
     mapping_alts = [500, 700] + [1000 + i*250 for i in range(75+1)]  # [km] This is the altitude where the Louisville mapping is measured
+    # mapping_alts = [500, 700] + [1000 + i * 500 for i in range(14 + 1)]  # [km] This is the altitude where the Louisville mapping is measured
     upper_termination_altitude = SpatialGridToggles.s_para_max # [km] upper altitude limit where to stop the Rk45 solver
     lower_termination_altitude = SpatialGridToggles.s_para_min # [km] lower altitude limit where to stop the Rk45
 

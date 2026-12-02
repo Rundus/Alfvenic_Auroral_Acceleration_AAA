@@ -60,6 +60,15 @@ class ExecutableClasses:
         elif FileIOClass.key_run_config == 'custom_1':
             path_run_module += 'custom_runs.custom_run_1'
 
+        elif FileIOClass.key_run_config == 'custom_2':
+            path_run_module += 'custom_runs.custom_run_2'
+
+        elif FileIOClass.key_run_config == 'custom_3':
+            path_run_module += 'custom_runs.custom_run_3'
+
+        elif FileIOClass.key_run_config == 'custom_4':
+            path_run_module += 'custom_runs.custom_run_4'
+
         elif FileIOClass.key_run_config == 'kletzing&Hu2001':
             path_run_module += 'predefined_runs.kletzing&Hu2001'
 
