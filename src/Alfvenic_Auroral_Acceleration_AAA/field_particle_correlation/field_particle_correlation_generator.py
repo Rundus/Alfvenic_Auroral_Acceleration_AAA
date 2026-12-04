@@ -93,7 +93,7 @@ def field_particle_correlation_generator():
         DAW_vel_obs = np.array([data_dict_waves['DAW_velocity'][0][DAW_idx]])
 
         # Average the DAW over ~ 1000 km above the observation altitude for comparison
-        DAW_idx_above = np.abs(data_dict_waves['alt'][0] - (alt_val+7000)*stl.m_to_km).argmin()
+        DAW_idx_above = np.abs(data_dict_waves['alt'][0] - (alt_val+2000)*stl.m_to_km).argmin()
         DAW_vel_avg = np.array([np.nanmean(data_dict_waves['DAW_velocity'][0][DAW_idx:DAW_idx_above+1])])
 
         ################
