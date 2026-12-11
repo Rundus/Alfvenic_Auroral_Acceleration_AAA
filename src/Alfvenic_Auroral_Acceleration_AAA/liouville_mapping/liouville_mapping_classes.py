@@ -8,6 +8,7 @@ import multiprocessing as mp
 from tqdm import tqdm
 from scipy.interpolate import RegularGridInterpolator
 
+from Alfvenic_Auroral_Acceleration_AAA.spatial_grid.spatial_classes import SpatialClasses
 from src.Alfvenic_Auroral_Acceleration_AAA.environment_expressions.environment_expressions_classes import EnvironmentExpressionsClasses
 envDict = EnvironmentExpressionsClasses().loadPickleFunctions()
 from src.Alfvenic_Auroral_Acceleration_AAA.plasma_environment.plasma_environment_classes import PlasmaEnvironmentClasses
@@ -118,43 +119,66 @@ class LiouvilleMapping:
         N_engy = len(LiouvilleToggles.energy_range_obs)
         Distribution = np.zeros((N_time, N_ptch, N_engy))
 
+        Spara = np.full((N_ptch, N_engy,N_time,N_time),np.nan) # EVERY particle trajectory along the field line
+        Vpara = np.full((N_ptch, N_engy,N_time,N_time),np.nan) # EVERY particle velocity along the field line
+
         with mp.Pool(processes=LiouvilleToggles.processes_count, initializer=_init_worker, initargs=(self.mapping_alt,)) as pool:
-            for tmeIdx, block in tqdm(pool.imap_unordered(_map_one_time, range(N_time)), total=N_time):
-                Distribution[tmeIdx] = block
-        return Distribution
+            for tmeIdx, (Dist_block,Spara_block, Vpara_block) in tqdm(pool.imap_unordered(_map_one_time, range(N_time)), total=N_time):
+                Distribution[tmeIdx] = Dist_block
+
+                Spara[:,:,tmeIdx,:] = Spara_block
+                Vpara[:, :, tmeIdx, :] = Vpara_block
+
+        return Distribution, Spara,Vpara
 
     def map_single_time(self, tmeIdx):
         N_ptch = len(LiouvilleToggles.pitch_range_obs)
         N_engy = len(LiouvilleToggles.energy_range_obs)
         N_time = len(self.observation_times)
-        block = np.zeros((N_ptch, N_engy))
+        Dist_block = np.zeros((N_ptch, N_engy))
+
+        Spara_block = np.full((N_ptch, N_engy, N_time),np.nan) # prepare to store the individual trajectories
+        Vpara_block = np.full((N_ptch, N_engy, N_time),np.nan) # prepare to store the individual velociteis
 
         for ptchIdx, engyIdx in product(range(N_ptch), range(N_engy)):
+
+            # define the initial conditions of the solver
             engyVal = LiouvilleToggles.energy_range_obs[engyIdx]
             ptchVal = np.radians(LiouvilleToggles.pitch_range_obs[ptchIdx])
             speed = np.sqrt(2 * stl.q0 * engyVal / stl.m_e)
             vperp = speed * np.sin(ptchVal)
             v_mu = -1*speed * np.cos(ptchVal)
             uB = (0.5 * stl.m_e * np.square(vperp)) / self.B0
-
             s0 = [self.mu_obs, self.chi_obs, v_mu, vperp]  # the -1 on vpara is to convert to modified dipole coordinates
             t_obs = self.observation_times[tmeIdx]
 
-            T, p_mu, p_chi, p_vel_mu, p_vel_chi = self.rk45_solver(t_span=[t_obs, 0], s0=s0, uB=uB)
+            # Solve the trajectory over time
+            T, p_mu, p_chi, p_vel_mu, p_vel_chi, sol = self.rk45_solver(t_span=[t_obs, 0], s0=s0, uB=uB)
 
+
+            # --- STORE ENTIRE TRAJECTORY ---
+            # solve_ivp returns its own adaptive steps (any number of points), so sample the
+            # dense solution at the observation times instead. Index j of the last axis is
+            # observation_times[j]; times before a boundary crossing (T[-1]) stay NaN.
+            obs_idx = np.arange(tmeIdx + 1)
+            obs_idx = obs_idx[self.observation_times[obs_idx] >= T[-1]]
+            if obs_idx.size > 0:
+                traj = sol(self.observation_times[obs_idx])  # shape (4, len(obs_idx))
+                Spara_block[ptchIdx, engyIdx, obs_idx] =  stl.Re*(1+SpatialClasses.r_muChi(traj[0],[self.chi_obs for i in range(len(traj[0]))]))
+                Vpara_block[ptchIdx, engyIdx, obs_idx] = -1*traj[2] # multiply by -1 to convert from dipole coordinates to parallel
+
+            # --- USE FINAL POINT OF TRAJECTORY TO GET LIOUVILLE VALUE---
             # Collect the mapped particle properties
             mapped_mu = p_mu[-1]
             mapped_chi = p_chi[-1]
             mapped_v_mu = p_vel_mu[-1]
             mapped_B_mag = self.B_dipole(mapped_mu, mapped_chi)
             mapped_v_perp = vperp * math.sqrt(mapped_B_mag / self.B0)
-
-            # --- MODIFY/EXPORT DISTRIBUTIONS ---
             E_src = 0.5 * stl.m_e * (mapped_v_perp**2 + mapped_v_mu**2)  # [J] kinetic energy at the end point
             # block[ptchIdx][engyIdx] = self.f_plasma_sheet(E_src, uB) + self.f_cold(mapped_mu, mapped_chi, E_src)
-            block[ptchIdx][engyIdx] = self.f_plasma_sheet(E_src, uB)
+            Dist_block[ptchIdx][engyIdx] = self.f_plasma_sheet(E_src, uB)
 
-        return block
+        return Dist_block, Spara_block, Vpara_block
 
     def equations_of_motion(self, t, S, uB):
         # State Vector - [mu, chi, vel_mu, vel_chi]
@@ -215,14 +239,15 @@ class LiouvilleMapping:
                          rtol=LiouvilleToggles.RK45_rtol,
                          atol=LiouvilleToggles.RK45_atol,
                          events=[self.escaped_lower, self.escaped_upper],
-                         args=tuple([uB])
+                         args=tuple([uB]),
+                         dense_output=True
                          )
         T = soln.t
         particle_mu = soln.y[0, :]
         particle_chi = soln.y[1, :]
         vel_Mu = soln.y[2, :]
         vel_chi = soln.y[3, :]
-        return [T, particle_mu, particle_chi, vel_Mu, vel_chi]
+        return [T, particle_mu, particle_chi, vel_Mu, vel_chi, soln.sol]
 
     def observed_fields(self):
         # Create the Interpolation Objects
@@ -326,8 +351,3 @@ class LiouvilleMapping:
             return 0.0
         Te = PlasmaEnvironmentToggles.Te_cold
         return envDict['n_density_cold'](mu, chi) * np.power(stl.m_e / (2*np.pi*Te*stl.q0), 1.5) * np.exp(-E_eV / Te)
-
-
-
-
-

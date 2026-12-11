@@ -19,7 +19,7 @@ class SpatialGridToggles:
     # DEFINE SIMULATION EXTENT in terms of geophysical parameters
     L_Shell = 8.5
     s_para_min = 100 # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
-    s_para_max = 3.4 * stl.Re  # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
+    s_para_max = 2.7 * stl.Re  # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
 
     ######################
     # --- MU-Dimension ---
@@ -107,19 +107,19 @@ class LiouvilleToggles:
 
     # --- PHYSICAL TOGGLES ---
     # mapping_alts = [500, 700] + [1000 + i*250 for i in range(75+1)]  # [km] This is the altitude where the Louisville mapping is measured
-    mapping_alts = [500, 700] + [1000 + i * 250 for i in range(28 + 1)]  # [km] This is the altitude where the Louisville mapping is measured
+    mapping_alts = [3250]  # [km] This is the altitude where the Louisville mapping is measured
     upper_termination_altitude = SpatialGridToggles.s_para_max # [km] upper altitude limit where to stop the Rk45 solver
     lower_termination_altitude = SpatialGridToggles.s_para_min # [km] lower altitude limit where to stop the Rk45
 
     # --- ESA ENERGY/PITCH COORDINATES ---
-    N_energy_space_points = 50
-    E_max_obs = 4  # the POWER of 10^E_max for the maximum energy
-    E_min_obs = 1  # the POWER of 10^E_min for the minimum energy
-    pitch_range_obs = np.linspace(5, 175, 17+1)
+    N_energy_space_points = 5
+    E_max_obs = 3.6  # the POWER of 10^E_max for the maximum energy
+    E_min_obs = 1.7  # the POWER of 10^E_min for the minimum energy
+    pitch_range_obs = np.linspace(2.5, 177.5, 5+1)
     energy_range_obs = np.logspace(E_min_obs, E_max_obs, N_energy_space_points)
 
     # --- ESA particle sampling ---
-    time_rez = 0.025 # [in seconds] the time resolution of the simulation
+    time_rez = 0.05 # [in seconds] the time resolution of the simulation. Assumes 1 energy step = 1 ms
     time_obs_start = 0  # in seconds
     time_obs_end = 5 # in seconds
     N_obs_points = int(time_obs_end/time_rez)+1 # number of particle observation points
