@@ -112,10 +112,10 @@ class LiouvilleToggles:
     lower_termination_altitude = SpatialGridToggles.s_para_min # [km] lower altitude limit where to stop the Rk45
 
     # --- ESA ENERGY/PITCH COORDINATES ---
-    N_energy_space_points = 5
+    N_energy_space_points = 50
     E_max_obs = 3.6  # the POWER of 10^E_max for the maximum energy
     E_min_obs = 1.7  # the POWER of 10^E_min for the minimum energy
-    pitch_range_obs = np.linspace(2.5, 177.5, 5+1)
+    pitch_range_obs = np.linspace(2.5, 177.5, 20+1)
     energy_range_obs = np.logspace(E_min_obs, E_max_obs, N_energy_space_points)
 
     # --- ESA particle sampling ---
@@ -144,4 +144,4 @@ class DetectorFluxToggles:
 
 class FPCToggles:
 
-    test = 5
+    tau=None # [seconds] correlation window. Set == None if you want the full interval

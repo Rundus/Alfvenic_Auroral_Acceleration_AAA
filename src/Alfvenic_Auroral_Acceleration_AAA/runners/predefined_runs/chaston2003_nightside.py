@@ -151,4 +151,4 @@ class DetectorFluxToggles:
 
 class FPCToggles:
 
-    test = 5
+    tau=None # [seconds] correlation window. Set == None if you want the full interval
