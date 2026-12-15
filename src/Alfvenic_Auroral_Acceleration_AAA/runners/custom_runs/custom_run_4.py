@@ -76,8 +76,8 @@ class WavePotentialsToggles:
     # =============================
     # === RK45 Time Integration ===
     # =============================
-    t_start, t_end = 0.0, 5 #[seconds] Time from z_max the wave is allowed to propogate
-    n_out = 1000  # number of time-points to store for output
+    t_start, t_end = 0.0, 4 #[seconds] Time from z_max the wave is allowed to propogate
+    n_out = 300  # number of time-points to store for output
     cfl = 0.4
 
 class LiouvilleToggles:
@@ -115,13 +115,13 @@ class LiouvilleToggles:
     N_energy_space_points = 50
     E_max_obs = 3.6  # the POWER of 10^E_max for the maximum energy
     E_min_obs = 1.7  # the POWER of 10^E_min for the minimum energy
-    pitch_range_obs = np.linspace(2.5, 177.5, 20+1)
+    pitch_range_obs = np.linspace(2.5, 90, 11)
     energy_range_obs = np.logspace(E_min_obs, E_max_obs, N_energy_space_points)
 
     # --- ESA particle sampling ---
-    time_rez = 0.05 # [in seconds] the time resolution of the simulation. Assumes 1 energy step = 1 ms
+    time_rez = 0.01 # [in seconds] the time resolution of the simulation. Assumes 1 energy step = 1 ms
     time_obs_start = 0  # in seconds
-    time_obs_end = 5 # in seconds
+    time_obs_end = 3.25 # in seconds
     N_obs_points = int(time_obs_end/time_rez)+1 # number of particle observation points
 
     ###########################

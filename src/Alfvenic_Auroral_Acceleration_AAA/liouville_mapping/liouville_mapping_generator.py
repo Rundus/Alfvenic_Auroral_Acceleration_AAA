@@ -55,7 +55,7 @@ def liouville_mapping_generator():
             'E_perp_obs': [E_perp_obs, {'DEPEND_0': 'time_waves', 'UNITS': 'V/m', 'LABLAXIS': 'E!B&perp;!N', 'VAR_TYPE': 'data'}],
             'E_mu_obs': [E_mu_obs, {'DEPEND_0': 'time_waves', 'UNITS': 'V/m', 'LABLAXIS': 'E!B&mu;!N', 'VAR_TYPE': 'data'}],
             'z_obs':[np.array([z_obs]),{'DEPEND_0': None, 'UNITS': 'km', 'LABLAXIS': 'Observation Altitude', 'VAR_TYPE': 'support_data'}],
-            'Spara': [Spara, {'DEPEND_0':'pitch_angle', 'DEPEND_1':'energy', 'DEPEND_2':'time', 'DEPEND_3':'time', 'UNITS':'km','LABLAXIS':'S!B&parallel;!N'}],
+            'Spara': [Spara, {'DEPEND_0':'pitch_angle', 'DEPEND_1':'energy', 'DEPEND_2':'time', 'DEPEND_3':'time', 'UNITS':'km','LABLAXIS':'S!B&parallel;!N (Altitude)'}],
             'Vpara': [Vpara, {'DEPEND_0':'pitch_angle', 'DEPEND_1':'energy', 'DEPEND_2':'time', 'DEPEND_3':'time', 'UNITS':'m/s','LABLAXIS':'v!B&parallel;!N'}],
         }
 

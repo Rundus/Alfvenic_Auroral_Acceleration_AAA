@@ -164,7 +164,7 @@ class LiouvilleMapping:
             obs_idx = obs_idx[self.observation_times[obs_idx] >= T[-1]]
             if obs_idx.size > 0:
                 traj = sol(self.observation_times[obs_idx])  # shape (4, len(obs_idx))
-                Spara_block[ptchIdx, engyIdx, obs_idx] =  stl.Re*(1+SpatialClasses.r_muChi(traj[0],[self.chi_obs for i in range(len(traj[0]))]))
+                Spara_block[ptchIdx, engyIdx, obs_idx] =  stl.Re*(SpatialClasses.r_muChi(traj[0],[self.chi_obs for i in range(len(traj[0]))])-1)
                 Vpara_block[ptchIdx, engyIdx, obs_idx] = -1*traj[2] # multiply by -1 to convert from dipole coordinates to parallel
 
             # --- USE FINAL POINT OF TRAJECTORY TO GET LIOUVILLE VALUE---
