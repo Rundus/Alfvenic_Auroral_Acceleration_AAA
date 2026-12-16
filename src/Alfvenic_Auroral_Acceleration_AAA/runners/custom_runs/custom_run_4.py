@@ -19,7 +19,7 @@ class SpatialGridToggles:
     # DEFINE SIMULATION EXTENT in terms of geophysical parameters
     L_Shell = 8.5
     s_para_min = 100 # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
-    s_para_max = 2.7 * stl.Re  # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
+    s_para_max = 20500  # [km] distance along a geomagnetic field starting from Earth's surface, NOT altitude
 
     ######################
     # --- MU-Dimension ---
@@ -76,8 +76,8 @@ class WavePotentialsToggles:
     # =============================
     # === RK45 Time Integration ===
     # =============================
-    t_start, t_end = 0.0, 4 #[seconds] Time from z_max the wave is allowed to propogate
-    n_out = 300  # number of time-points to store for output
+    t_start, t_end = 0.0, 5 #[seconds] Time from z_max the wave is allowed to propogate
+    n_out = 1000  # number of time-points to store for output
     cfl = 0.4
 
 class LiouvilleToggles:
@@ -91,8 +91,8 @@ class LiouvilleToggles:
     # --- RK45 solver toggles ---
     #############################
     RK45_method = 'RK45' # 'LSODA'
-    RK45_rtol = 1E-3  # controls the relative accuracy.
-    RK45_atol = 1E-4  # controls the absolute accuracy
+    RK45_rtol = 1E-4  # controls the relative accuracy.
+    RK45_atol = 1E-5  # controls the absolute accuracy
 
     ################
     # --- FORCES ---
@@ -106,23 +106,25 @@ class LiouvilleToggles:
     ##############################
 
     # --- PHYSICAL TOGGLES ---
-    # mapping_alts = [500, 700] + [1000 + i*250 for i in range(75+1)]  # [km] This is the altitude where the Louisville mapping is measured
-    mapping_alts = [3250]  # [km] This is the altitude where the Louisville mapping is measured
+    mapping_alts = [500, 700] + [1000 + i*250 for i in range(76+1)]  # [km] This is the altitude where the Louisville mapping is measured
+    # mapping_alts = [3250]  # [km] This is the altitude where the Louisville mapping is measured
     upper_termination_altitude = SpatialGridToggles.s_para_max # [km] upper altitude limit where to stop the Rk45 solver
     lower_termination_altitude = SpatialGridToggles.s_para_min # [km] lower altitude limit where to stop the Rk45
 
     # --- ESA ENERGY/PITCH COORDINATES ---
-    N_energy_space_points = 50
-    E_max_obs = 3.6  # the POWER of 10^E_max for the maximum energy
-    E_min_obs = 1.7  # the POWER of 10^E_min for the minimum energy
-    pitch_range_obs = np.linspace(2.5, 90, 11)
+    N_energy_space_points = 125
+    E_max_obs = 3.7  # the POWER of 10^E_max for the maximum energy
+    E_min_obs = 1  # the POWER of 10^E_min for the minimum energy
+    pitch_range_obs = np.linspace(5, 175, 34+1)
     energy_range_obs = np.logspace(E_min_obs, E_max_obs, N_energy_space_points)
 
     # --- ESA particle sampling ---
-    time_rez = 0.01 # [in seconds] the time resolution of the simulation. Assumes 1 energy step = 1 ms
+    time_rez = 0.025 # [in seconds] the time resolution of the simulation. Assumes 1 energy step = 1 ms
     time_obs_start = 0  # in seconds
-    time_obs_end = 3.25 # in seconds
+    time_obs_end = 4 # in seconds
     N_obs_points = int(time_obs_end/time_rez)+1 # number of particle observation points
+
+    store_particle_trajs_bool = False
 
     ###########################
     # --- WAVE OBSERVATIONS ---

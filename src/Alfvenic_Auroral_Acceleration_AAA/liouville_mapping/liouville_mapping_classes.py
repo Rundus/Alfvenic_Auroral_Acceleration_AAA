@@ -8,7 +8,7 @@ import multiprocessing as mp
 from tqdm import tqdm
 from scipy.interpolate import RegularGridInterpolator
 
-from Alfvenic_Auroral_Acceleration_AAA.spatial_grid.spatial_classes import SpatialClasses
+from src.Alfvenic_Auroral_Acceleration_AAA.spatial_grid.spatial_classes import SpatialClasses
 from src.Alfvenic_Auroral_Acceleration_AAA.environment_expressions.environment_expressions_classes import EnvironmentExpressionsClasses
 envDict = EnvironmentExpressionsClasses().loadPickleFunctions()
 from src.Alfvenic_Auroral_Acceleration_AAA.plasma_environment.plasma_environment_classes import PlasmaEnvironmentClasses
@@ -119,17 +119,24 @@ class LiouvilleMapping:
         N_engy = len(LiouvilleToggles.energy_range_obs)
         Distribution = np.zeros((N_time, N_ptch, N_engy))
 
-        Spara = np.full((N_ptch, N_engy,N_time,N_time),np.nan) # EVERY particle trajectory along the field line
-        Vpara = np.full((N_ptch, N_engy,N_time,N_time),np.nan) # EVERY particle velocity along the field line
+        if LiouvilleToggles.store_particle_trajs_bool:
+            Spara = np.full((N_ptch, N_engy,N_time,N_time),np.nan) # EVERY particle trajectory along the field line
+            Vpara = np.full((N_ptch, N_engy,N_time,N_time),np.nan) # EVERY particle velocity along the field line
 
-        with mp.Pool(processes=LiouvilleToggles.processes_count, initializer=_init_worker, initargs=(self.mapping_alt,)) as pool:
-            for tmeIdx, (Dist_block,Spara_block, Vpara_block) in tqdm(pool.imap_unordered(_map_one_time, range(N_time)), total=N_time):
-                Distribution[tmeIdx] = Dist_block
+            with mp.Pool(processes=LiouvilleToggles.processes_count, initializer=_init_worker, initargs=(self.mapping_alt,)) as pool:
+                for tmeIdx, (Dist_block, Spara_block, Vpara_block) in tqdm(
+                        pool.imap_unordered(_map_one_time, range(N_time)), total=N_time):
+                    Distribution[tmeIdx] = Dist_block
+                    Spara[:, :, tmeIdx, :] = Spara_block
+                    Vpara[:, :, tmeIdx, :] = Vpara_block
 
-                Spara[:,:,tmeIdx,:] = Spara_block
-                Vpara[:, :, tmeIdx, :] = Vpara_block
+            return Distribution, Spara, Vpara
 
-        return Distribution, Spara,Vpara
+        else:
+            with mp.Pool(processes=LiouvilleToggles.processes_count, initializer=_init_worker, initargs=(self.mapping_alt,)) as pool:
+                for tmeIdx, Dist_block in tqdm(pool.imap_unordered(_map_one_time, range(N_time)), total=N_time):
+                    Distribution[tmeIdx] = Dist_block
+            return Distribution
 
     def map_single_time(self, tmeIdx):
         N_ptch = len(LiouvilleToggles.pitch_range_obs)
@@ -155,7 +162,6 @@ class LiouvilleMapping:
             # Solve the trajectory over time
             T, p_mu, p_chi, p_vel_mu, p_vel_chi, sol = self.rk45_solver(t_span=[t_obs, 0], s0=s0, uB=uB)
 
-
             # --- STORE ENTIRE TRAJECTORY ---
             # solve_ivp returns its own adaptive steps (any number of points), so sample the
             # dense solution at the observation times instead. Index j of the last axis is
@@ -178,7 +184,10 @@ class LiouvilleMapping:
             # block[ptchIdx][engyIdx] = self.f_plasma_sheet(E_src, uB) + self.f_cold(mapped_mu, mapped_chi, E_src)
             Dist_block[ptchIdx][engyIdx] = self.f_plasma_sheet(E_src, uB)
 
-        return Dist_block, Spara_block, Vpara_block
+        if LiouvilleToggles.store_particle_trajs_bool:
+            return Dist_block, Spara_block, Vpara_block
+        else:
+            return Dist_block
 
     def equations_of_motion(self, t, S, uB):
         # State Vector - [mu, chi, vel_mu, vel_chi]
@@ -267,6 +276,7 @@ class LiouvilleMapping:
         B_perp_obs = interp_bperp(eval_points)
 
         return E_mu_obs, E_perp_obs,B_perp_obs, obs_waves_times
+
     def f_kappa(self, mass, Vperp,Vpara,charge ,n, Te, vpara, vperp, kappa):
         # Input: density [cm^-3], Temperature [eV], Velocities [m/s]
         # output: the distribution function in SI units [s^3 m^-6]
@@ -321,7 +331,6 @@ class LiouvilleMapping:
         # if you're above the inverted-V (use plasma sheet)
         elif mu > self.inV_mu_top:
             return self.f_plasma_sheet(mu,chi,E_src,uB)
-
 
     def f_plasma_sheet(self, E_src, uB):
         # E_src: kinetic energy at the end of the backward trace [J]; uB: magnetic moment [J/T], conserved.
